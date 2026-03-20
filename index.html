@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Dashboard Financeiro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-color: #f3f5f9;
+            --card-bg: #ffffff;
+            --text-main: #2b2d42;
+            --text-muted: #8d99ae;
+            --primary: #4361ee;
+            --primary-hover: #3f37c9;
+            --success: #2ecc71;
+            --success-bg: #eafaf1;
+            --danger: #ef233c;
+            --danger-bg: #fdedef;
+            --border-radius: 16px;
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        /* Header, Filtro de Mês e Notificações */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .header-title h1 { font-size: 1.8rem; font-weight: 600; }
+        
+        .month-selector {
+            margin-top: 0.5rem;
+            padding: 0.5rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: var(--text-main);
+            background-color: var(--card-bg);
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .month-selector:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.15);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .notification-area { position: relative; }
+        
+        .bell-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: var(--danger);
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .badge.hidden { display: none; }
+
+        .dropdown {
+            position: absolute;
+            top: 130%;
+            right: 0;
+            background: var(--card-bg);
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            width: 250px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 1rem;
+            z-index: 100;
+        }
+
+        .dropdown.hidden { display: none; }
+        .dropdown h4 { margin-bottom: 0.8rem; font-size: 0.95rem; color: var(--text-main); border-bottom: 1px solid #f1f5f9; padding-bottom: 0.5rem; }
+        .dropdown ul { list-style: none; max-height: 200px; overflow-y: auto; }
+        .dropdown ul li { font-size: 0.85rem; padding: 0.5rem 0; border-bottom: 1px solid #f8fafc; color: var(--text-muted); }
+        .dropdown ul li strong { color: var(--text-main); display: block; }
+
+        /* Layout Principal */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) { .dashboard { grid-template-columns: 1fr; } }
+
+        .column { display: flex; flex-direction: column; gap: 1.5rem; }
+
+        /* Cards Genéricos */
+        .card { background-color: var(--card-bg); border-radius: var(--border-radius); padding: 1.5rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03); }
+        .card h3 { font-size: 1rem; color: var(--text-muted); font-weight: 500; margin-bottom: 1rem; }
+
+        /* Resumo Financeiro */
+        .balance-card h2 { font-size: 2.5rem; font-weight: 600; color: var(--text-main); }
+        .card-group { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.5rem; }
+        .card-group .card { display: flex; align-items: center; gap: 1rem; padding: 1rem; margin: 0; }
+        .card-group .icon { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; font-size: 1.2rem; font-weight: bold; }
+        .income .icon { background: var(--success-bg); color: var(--success); }
+        .expense .icon { background: var(--danger-bg); color: var(--danger); }
+        .income p { color: var(--success); font-weight: 600; font-size: 1.1rem; }
+        .expense p { color: var(--danger); font-weight: 600; font-size: 1.1rem; }
+
+        /* Gráfico */
+        .chart-container { display: flex; flex-direction: column; align-items: center; }
+        .canvas-wrapper { width: 100%; max-width: 250px; }
+
+        /* Formulário */
+        .input-row { display: flex; gap: 1rem; }
+        .input-group { width: 100%; margin-bottom: 1rem; }
+        input, select { width: 100%; padding: 0.8rem 1rem; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.95rem; outline: none; transition: var(--transition); background-color: #f8fafc; }
+        input:focus, select:focus { border-color: var(--primary); background-color: #fff; box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.15); }
+
+        /* Botões */
+        .btn-primary { width: 100%; background-color: var(--primary); color: white; border: none; padding: 0.9rem; border-radius: 8px; font-size: 1rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+        .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-2px); }
+        .btn-outline { background: transparent; color: var(--text-muted); border: 1px solid #cbd5e1; padding: 0.5rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.9rem; transition: var(--transition); }
+        .btn-outline:hover { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
+
+        /* Lista de Transações */
+        .transaction-list { list-style: none; max-height: 300px; overflow-y: auto; padding-right: 5px; }
+        .transaction-list::-webkit-scrollbar { width: 6px; }
+        .transaction-list::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+        .transaction-list li { display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-radius: 8px; margin-bottom: 0.8rem; background-color: #f8fafc; border-left: 4px solid transparent; transition: var(--transition); }
+        .transaction-list li:hover { transform: translateX(5px); background-color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .transaction-list li.plus { border-left-color: var(--success); }
+        .transaction-list li.minus { border-left-color: var(--danger); }
+        .li-info { display: flex; flex-direction: column; }
+        .li-desc { font-weight: 500; font-size: 0.95rem; }
+        .li-date { font-size: 0.75rem; color: var(--text-muted); }
+        .li-amount { font-weight: 600; font-size: 0.9rem; margin-top: 0.2rem; }
+        .plus .li-amount { color: var(--success); }
+        .minus .li-amount { color: var(--danger); }
+        .delete-btn { background-color: transparent; color: var(--text-muted); border: none; font-size: 1.2rem; cursor: pointer; transition: var(--transition); padding: 5px; }
+        .delete-btn:hover { color: var(--danger); }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="header-title">
+                <h1>Minhas Finanças</h1>
+                <input type="month" id="month-selector" class="month-selector">
+            </div>
+            
+            <div class="header-actions">
+                <div class="notification-area">
+                    <button type="button" id="bell-btn" class="bell-btn">
+                        🔔<span id="badge" class="badge hidden">0</span>
+                    </button>
+                    <div id="notif-dropdown" class="dropdown hidden">
+                        <h4>Avisos de Hoje</h4>
+                        <ul id="notif-list"></ul>
+                    </div>
+                </div>
+                <button type="button" id="clear-btn" class="btn-outline">Limpar Mês</button>
+            </div>
+        </header>
+
+        <main class="dashboard">
+            <div class="column">
+                <section class="summary">
+                    <div class="card balance-card">
+                        <h3>Saldo do Mês</h3>
+                        <h2 id="balance">R$ 0,00</h2>
+                    </div>
+                    <div class="card-group">
+                        <div class="card income">
+                            <span class="icon">↑</span>
+                            <div>
+                                <h3>Receitas</h3>
+                                <p id="income">R$ 0,00</p>
+                            </div>
+                        </div>
+                        <div class="card expense">
+                            <span class="icon">↓</span>
+                            <div>
+                                <h3>Despesas</h3>
+                                <p id="expense">R$ 0,00</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="chart-container card">
+                    <h3>Visão Geral</h3>
+                    <div class="canvas-wrapper">
+                        <canvas id="financeChart"></canvas>
+                    </div>
+                </section>
+            </div>
+
+            <div class="column">
+                <section class="form-container card">
+                    <h3>Nova Transação</h3>
+                    <form id="form">
+                        <div class="input-group">
+                            <input type="text" id="desc" placeholder="Ex: Salário, Internet..." required />
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <input type="number" id="amount" step="0.01" placeholder="Valor" required />
+                            </div>
+                            <div class="input-group">
+                                <select id="type">
+                                    <option value="income">Receita (+)</option>
+                                    <option value="expense">Despesa (-)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <input type="date" id="date" required />
+                        </div>
+                        <button type="submit" class="btn-primary">Adicionar</button>
+                    </form>
+                </section>
+
+                <section class="history-container card">
+                    <h3>Histórico</h3>
+                    <ul id="transactions" class="transaction-list"></ul>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const balance = document.getElementById('balance');
+const incomeDisplay = document.getElementById('income');
+const expenseDisplay = document.getElementById('expense');
+const list = document.getElementById('transactions');
+const form = document.getElementById('form');
+const descInput = document.getElementById('desc');
+const amountInput = document.getElementById('amount');
+const typeInput = document.getElementById('type');
+const dateInput = document.getElementById('date');
+const monthSelector = document.getElementById('month-selector');
+
+const clearBtn = document.getElementById('clear-btn');
+const bellBtn = document.getElementById('bell-btn');
+const badge = document.getElementById('badge');
+const dropdown = document.getElementById('notif-dropdown');
+const notifList = document.getElementById('notif-list');
+
+const localStorageTransactions = JSON.parse(localStorage.getItem('transactions'));
+let transactions = localStorage.getItem('transactions') !== null ? localStorageTransactions : [];
+let financeChart;
+
+// Pede permissão para notificações
+if (Notification.permission !== "denied" && Notification.permission !== "granted") {
+    Notification.requestPermission();
+}
+
+// Configura a data inicial nos inputs
+const today = new Date();
+dateInput.value = today.toISOString().slice(0, 10);
+
+// Configura o seletor de mês para o mês atual (YYYY-MM)
+const currentYearMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+monthSelector.value = currentYearMonth;
+
+// Quando o mês mudar no seletor, atualiza a tela
+monthSelector.addEventListener('change', init);
+
+// Toggle do menu de notificações
+bellBtn.addEventListener('click', () => { dropdown.classList.toggle('hidden'); });
+
+const formatCurrency = (value) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+};
+
+const formatDateBr = (dateString) => {
+    if (!dateString) return '';
+    const parts = dateString.split('-');
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+};
+
+function generateID() {
+    return Math.floor(Math.random() * 100000000);
+}
+
+// Filtra as transações pelo mês selecionado
+function getFilteredTransactions() {
+    const selectedMonth = monthSelector.value;
+    return transactions.filter(t => t.date && t.date.startsWith(selectedMonth));
+}
+
+function addTransactionDOM(transaction) {
+    const isIncome = transaction.type === 'income';
+    const cssClass = isIncome ? 'plus' : 'minus';
+    const formattedAmount = formatCurrency(Math.abs(transaction.amount));
+
+    const item = document.createElement('li');
+    item.classList.add(cssClass);
+
+    item.innerHTML = `
+        <div class="li-info">
+            <span class="li-desc">${transaction.desc}</span>
+            <span class="li-date">${formatDateBr(transaction.date)}</span>
+        </div>
+        <div>
+            <span class="li-amount">${isIncome ? '+' : '-'} ${formattedAmount}</span>
+            <button type="button" class="delete-btn" onclick="removeTransaction(${transaction.id})">×</button>
+        </div>
+    `;
+    list.appendChild(item);
+}
+
+function updateValues(filteredTransactions) {
+    const amounts = filteredTransactions.map(t => t.type === 'income' ? t.amount : -t.amount);
+
+    const total = amounts.reduce((acc, item) => (acc += item), 0);
+    const income = amounts.filter(item => item > 0).reduce((acc, item) => (acc += item), 0);
+    const expense = amounts.filter(item => item < 0).reduce((acc, item) => (acc += item), 0) * -1;
+
+    balance.innerText = formatCurrency(total);
+    incomeDisplay.innerText = formatCurrency(income);
+    expenseDisplay.innerText = formatCurrency(expense);
+
+    updateChart(income, expense);
+}
+
+function updateChart(income, expense) {
+    const ctx = document.getElementById('financeChart').getContext('2d');
+    if (financeChart) { financeChart.destroy(); }
+
+    const hasData = income > 0 || expense > 0;
+    const chartData = hasData ? [income, expense] : [1];
+    const chartColors = hasData ? ['#2ecc71', '#ef233c'] : ['#e2e8f0'];
+
+    financeChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: hasData ? ['Receitas', 'Despesas'] : ['Sem Dados'],
+            datasets: [{
+                data: chartData,
+                backgroundColor: chartColors,
+                borderWidth: 0,
+                borderRadius: hasData ? 5 : 0,
+                hoverOffset: hasData ? 4 : 0
+            }]
+        },
+        options: {
+            responsive: true,
+            cutout: '75%',
+            plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { family: "'Poppins', sans-serif" } } },
+                tooltip: {
+                    enabled: hasData,
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.label || '';
+                            if (label) { label += ': '; }
+                            label += formatCurrency(context.raw);
+                            return label;
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function checkNotifications() {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const todaysTransactions = transactions.filter(t => t.date === todayStr);
+
+    if (todaysTransactions.length > 0) {
+        badge.innerText = todaysTransactions.length;
+        badge.classList.remove('hidden');
+
+        notifList.innerHTML = '';
+        todaysTransactions.forEach(t => {
+            const li = document.createElement('li');
+            li.innerHTML = `<strong>${t.desc}</strong> ${formatCurrency(t.amount)}`;
+            notifList.appendChild(li);
+        });
+    } else {
+        badge.classList.add('hidden');
+        notifList.innerHTML = '<li>Nenhuma transação agendada para hoje.</li>';
+    }
+}
+
+function removeTransaction(id) {
+    transactions = transactions.filter(transaction => transaction.id !== id);
+    updateLocalStorage();
+    init();
+}
+
+// Botão de Limpar (USANDO ONCLICK PARA EVITAR DUPLICIDADE)
+clearBtn.onclick = () => {
+    const selectedMonth = monthSelector.value;
+    
+    if (!selectedMonth) {
+        alert('Por favor, selecione um mês no topo da tela primeiro.');
+        return;
+    }
+
+    if (confirm(`Tem certeza que deseja apagar todo o histórico de ${selectedMonth}? O restante do ano será mantido.`)) {
+        // Mantém as transações antigas sem data E as que NÃO são do mês atual
+        transactions = transactions.filter(t => {
+            if (!t.date) return true;
+            return !t.date.startsWith(selectedMonth);
+        });
+        
+        updateLocalStorage();
+        init();
+    }
+};
+
+function updateLocalStorage() {
+    localStorage.setItem('transactions', JSON.stringify(transactions));
+}
+
+function addTransaction(e) {
+    e.preventDefault();
+
+    if (descInput.value.trim() === '' || amountInput.value.trim() === '' || dateInput.value === '') {
+        alert('Por favor, preencha todos os campos.');
+        return;
+    }
+
+    const transaction = {
+        id: generateID(),
+        desc: descInput.value,
+        amount: parseFloat(amountInput.value),
+        type: typeInput.value,
+        date: dateInput.value
+    };
+
+    transactions.push(transaction);
+    updateLocalStorage();
+
+    const transactionMonth = transaction.date.slice(0, 7);
+    if (monthSelector.value !== transactionMonth) {
+        monthSelector.value = transactionMonth;
+    }
+
+    init();
+
+    descInput.value = '';
+    amountInput.value = '';
+    descInput.focus();
+}
+
+function init() {
+    list.innerHTML = '';
+    const filteredTransactions = getFilteredTransactions();
+    filteredTransactions.forEach(addTransactionDOM);
+    updateValues(filteredTransactions);
+    checkNotifications();
+}
+
+init();
+form.addEventListener('submit', addTransaction);
+    </script>
+</body>
+</html>
